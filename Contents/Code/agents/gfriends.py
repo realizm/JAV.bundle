@@ -1,8 +1,7 @@
 # coding=utf-8
 
 from threading import Lock
-from urllib import quote
-from urlparse import urlparse
+from urllib.parse import quote, urlparse
 
 from .base import AvatarAgent
 from .types import Resource

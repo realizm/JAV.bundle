@@ -2,7 +2,7 @@
 
 import datetime
 import re
-import urllib
+from urllib.parse import quote
 
 from bs4 import BeautifulSoup
 
@@ -206,7 +206,7 @@ class TokyoHot(SearchAgent, StudioAgent):
         )
         thumb = self.get_video_poster(soup)
         if thumb:
-            thumb = urllib.quote(thumb, safe=":/")
+            thumb = quote(thumb, safe=":/")
         else:
             if video_code:
                 thumb = "{0}/media/{1}/jacket/{2}.jpg".format(

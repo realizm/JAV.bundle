@@ -1,3 +1,10 @@
 mock==3.0.5
 unittest2==1.1.0
 coverage==5.5
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+jinja2>=3.1,<4
+requests>=2.32,<3
+beautifulsoup4>=4.12,<5
+httpx>=0.27,<1
+pytest>=8,<9

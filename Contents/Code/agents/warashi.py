@@ -1,6 +1,6 @@
 # coding=utf-8
 
-from urllib import quote
+from urllib.parse import quote
 
 from bs4 import BeautifulSoup
 

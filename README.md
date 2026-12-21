@@ -11,6 +11,27 @@ Download the latest plugin bundle zip from [Releases](https://github.com/Xavier-
 
 > Note: Don't just overwrite the old plugin folder when you are updating the plugin, delete the old plugin folder first, then install the new version.
 
+### Docker metadata provider
+The standalone FastAPI service is named **JAV Metadata Provider** in Plex and uses the Docker image `localhost/plex-jav-provider`. Start it with `docker compose up -d --build`; the service listens on port `8000`. Its root endpoint (`GET /`) advertises the Plex `MediaProvider` descriptor, including the movie type and match/metadata feature paths. Plex-compatible requests then use the declared `POST /match` and `GET /metadata/{ratingKey}` endpoints. Configure it through Docker environment variables in `docker-compose.yml` or a local `.env` file:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `JAV_SERIES_AS_COLLECTION` | `true` | Create collections from series |
+| `JAV_PROXY` | empty | HTTP proxy URL |
+| `JAV_FLARESOLVERR_URL` | empty | FlareSolverr API URL |
+| `JAV_USER_AGENT` | empty | Custom HTTP User-Agent |
+| `JAV_JAVLIBRARY_ENABLED` | `true` | Enable JAVLibrary |
+| `JAV_JAVLIBRARY_CF_CLEARANCE` | empty | JAVLibrary Cloudflare clearance cookie |
+| `JAV_DMM_ENABLED` | `true` | Enable DMM |
+| `JAV_MGSTAGE_ENABLED` | `true` | Enable MGStage |
+| `JAV_SEESAAWIKI_ENABLED` | `true` | Enable SeeSaaWiki |
+| `JAV_GFRIENDS_ENABLED` | `true` | Enable GFriends |
+| `JAV_WARASHIPORNSTARS_ENABLED` | `true` | Enable WarashiPornstars |
+
+Settings are read when the container starts. Restart the container after changing environment values. No web-based settings page or JSON settings file is used.
+
+The optional live HTTP integration test uses `.env.test`, fetches current data from the configured sources, and prints the actual `/match` and `/metadata` responses. Run it in PowerShell with `$env:RUN_LIVE_HTTP_TESTS="1"; python -X utf8 -m pytest provider_tests/test_provider_live.py -v -s`; it is skipped during the regular test suite.
+
 ### Install from source code
 You can also install the plugin from source code if you want experience the latest features. Clone or download this repository and copy the `JAV.bundle` folder to your Plex plugin folder.
 

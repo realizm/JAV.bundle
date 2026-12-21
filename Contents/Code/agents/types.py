@@ -3,12 +3,12 @@
 from datetime import datetime
 
 
-class Person(unicode):
+class Person(str):
     photo = None  # type: Resource
     japanese_name = None  # type: str
 
 
-class Resource(unicode):
+class Resource(str):
     thumb = None  # type: str
     score = 50  # type: int
 
@@ -62,13 +62,13 @@ class Metadata(object):
     rating = None  # type: float
 
     def __repr__(self):
-        return (u"Metadata(title=%s, release_date=%s, studio=%s, series=%s, actresses=%s)" % (
+        return u"Metadata(title=%s, release_date=%s, studio=%s, series=%s, actresses=%s)" % (
             self.title,
             self.release_date and self.release_date.strftime('%Y-%m-%d'),
             self.studio,
             self.series,
             self.actresses
-        )).encode('utf-8')
+        )
 
 
 class SearchItem(object):

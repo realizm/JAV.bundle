@@ -1,7 +1,7 @@
 # coding=utf-8
 
 import re
-import urllib
+from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup
 
@@ -173,7 +173,7 @@ class SeesaaWiki(PartialMetadataAgent):
         except (UnicodeDecodeError, UnicodeEncodeError):
             return []
 
-        params = urllib.urlencode({
+        params = urlencode({
             "search_type": "2",
             "search_target": search_target,
             "keywords": encoded_kw,
