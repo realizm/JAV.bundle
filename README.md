@@ -1,18 +1,81 @@
-# JAV.bundle
-[![test](https://github.com/Xavier-Lam/JAV.bundle/actions/workflows/test.yml/badge.svg)](https://github.com/Xavier-Lam/JAV.bundle/actions/workflows/test.yml)
-[![codecov](https://codecov.io/gh/Xavier-Lam/JAV.bundle/branch/master/graph/badge.svg)](https://codecov.io/gh/Xavier-Lam/JAV.bundle)
+# JAV Metadata Provider
 
-**JAV.bundle** is a [plex](https://plex.tv) agent plugin gathering metadata for Japanese adult videos, the metadata includes but not limited to release date, studio, genres, actresses, posters and trailers. It crawls data from [JAVLibrary](https://javlibrary.com), [DMM](https://www.dmm.co.jp) and some studios' official sites.
+[![test](https://github.com/realizm/JAV.bundle/actions/workflows/test.yml/badge.svg)](https://github.com/realizm/JAV.bundle/actions/workflows/test.yml)
 
-I recently completely rewrote the plugin, it should be seamlessly migrated from the legacy version, please read [Migrate from legacy version](#migrate-from-legacy-version) for more information. The new version is more powerful and maintainable, I strongly recommend you to upgrade to the newest version.
+A Dockerized Plex custom metadata provider for Japanese adult video movies. It uses JAVLibrary, DMM, MGStage, and studio websites to retrieve titles, release dates, studios, genres, cast, and artwork.
 
-## Installation
-Download the latest plugin bundle zip from [Releases](https://github.com/Xavier-Lam/JAV.bundle/releases), then unzip the zip file to the [Plex plugin folder](https://support.plex.tv/hc/en-us/articles/201106098-How-do-I-find-the-Plug-Ins-folder-). You can follow [this guide](https://support.plex.tv/articles/201187656-how-do-i-manually-install-a-plugin/) to install the plugin.
+## Project background
 
-> Note: Don't just overwrite the old plugin folder when you are updating the plugin, delete the old plugin folder first, then install the new version.
+The original JAV.bundle Plex agent was created by [Xavier-Lam](https://github.com/Xavier-Lam/JAV.bundle). This repository carries its metadata-scraping logic forward as a standalone Python 3 service that Plex can use as a custom metadata provider. The Docker deployment replaces installing a legacy Plex plug-in; the original source-selection and metadata-contribution design remains.
 
-### Docker metadata provider
-The standalone FastAPI service is named **JAV Metadata Provider** in Plex and uses the Docker image `localhost/plex-jav-provider`. Start it with `docker compose up -d --build`; the service listens on port `8000`. Its root endpoint (`GET /`) advertises the Plex `MediaProvider` descriptor, including the movie type and match/metadata feature paths. Plex-compatible requests then use the declared `POST /match` and `GET /metadata/{ratingKey}` endpoints. Configure it through Docker environment variables in `docker-compose.yml` or a local `.env` file:
+## Metadata and matching logic
+
+The provider dispatches searches to enabled source agents. Each agent attempts to identify the video code from the title or filename, searches its source, and returns candidate matches. Candidates are ranked by match confidence; Plex receives the best candidate for an automatic match, or the ranked alternatives when it requests a manual match. Agent priority controls metadata contribution order, independently of match confidence.
+
+The selected candidate identifies the source used to retrieve the main metadata record. The original contribution rules are retained: an agent normally fills fields that are still empty, while studio agents can replace selected fields such as Japanese title, release date, studio, series, and duration when their official-site information is more authoritative. When multiple resource contributions are available, poster, artwork, theme, and trailer resources are combined and ordered by source score. The current Plex response exposes poster and background artwork.
+
+Partial agents enrich the main record without replacing its source. SeeSaaWiki can discover or correct actress names; Warashi and GFriends can add actress images.
+
+| Source agent | Priority | Contribution |
+| --- | ---: | --- |
+| JAVLibrary | 900 | Primary catalog and metadata source for censored titles |
+| DMM | 800 | Additional catalog, metadata, and artwork |
+| MGStage | 500 | Official Prestige studio catalog and metadata |
+| Caribbean, Caribbean Premium, Heyzo, 1Pondo, TokyoHot | 500 | Search and metadata from studio sites |
+| SeeSaaWiki | -100 | Actress discovery and name correction |
+| WarashiPornstars | -200 | Actress images |
+| GFriends | -300 | Fallback actress images |
+
+## Requirements
+
+- Docker Engine with Docker Compose
+- Plex Media Server 1.43.0 or later, with support for custom metadata providers
+
+## Install with Docker Compose
+
+Clone the repository and start the provider:
+
+```shell
+git clone https://github.com/realizm/JAV.bundle.git
+cd JAV.bundle
+docker compose up -d --build
+```
+
+Compose builds the local image `localhost/plex-jav-provider` and publishes the provider on port `8000`. Check that it is running:
+
+```shell
+docker compose ps
+curl http://localhost:8000/
+```
+
+The root URL should return a Plex `MediaProvider` descriptor named **JAV Metadata Provider**.
+
+### Connect Plex to the provider
+
+Add a custom metadata provider in Plex and enter its base URL:
+
+- If Plex and the provider share a Docker network, use `http://jav-provider:8000`.
+- Otherwise, use `http://<docker-host-ip>:8000`. A Plex container should not use `localhost` to reach a provider running in another container.
+
+Select **JAV Metadata Provider** for a Movie library. See Plex's [Metadata Providers documentation](https://developer.plex.tv/pms/index.html#section/API-Info/Metadata-Providers) for provider setup and API requirements.
+
+## Configuration
+
+Docker Compose reads an optional `.env` file from the repository directory. Set only the values you need; the defaults are shown below.
+
+```dotenv
+JAV_SERIES_AS_COLLECTION=true
+JAV_PROXY=
+JAV_FLARESOLVERR_URL=
+JAV_USER_AGENT=
+JAV_JAVLIBRARY_ENABLED=true
+JAV_JAVLIBRARY_CF_CLEARANCE=
+JAV_DMM_ENABLED=true
+JAV_MGSTAGE_ENABLED=true
+JAV_SEESAAWIKI_ENABLED=true
+JAV_GFRIENDS_ENABLED=true
+JAV_WARASHIPORNSTARS_ENABLED=true
+```
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -28,102 +91,40 @@ The standalone FastAPI service is named **JAV Metadata Provider** in Plex and us
 | `JAV_GFRIENDS_ENABLED` | `true` | Enable GFriends |
 | `JAV_WARASHIPORNSTARS_ENABLED` | `true` | Enable WarashiPornstars |
 
-Settings are read when the container starts. Restart the container after changing environment values. No web-based settings page or JSON settings file is used.
+After changing environment variables, recreate the container:
 
-The optional live HTTP integration test uses `.env.test`, fetches current data from the configured sources, and prints the actual `/match` and `/metadata` responses. Run it in PowerShell with `$env:RUN_LIVE_HTTP_TESTS="1"; python -X utf8 -m pytest provider_tests/test_provider_live.py -v -s`; it is skipped during the regular test suite.
+```shell
+docker compose up -d --force-recreate jav-provider
+```
 
-### Install from source code
-You can also install the plugin from source code if you want experience the latest features. Clone or download this repository and copy the `JAV.bundle` folder to your Plex plugin folder.
+Do not commit `.env` files; they may contain proxy credentials or cookies. They are excluded from Git and Docker build contexts.
 
-## Usage
-After the plugin has been installed, choose `JAV (V2)` as the agent in your library's edit page, and you should use `Plex Movie Scanner` as the library's scanner.
+## Matching videos
 
-### Naming and organizing your videos
-For censored videos, the video's filename or its parent folder's name must contain the video code, using space or square bracket to split the code from other parts of title like these:
+Include the video code in the media title or filename, for example `JBD-226`. Uncensored titles should also include the studio name when needed to identify the source.
 
-* JBD-226
-* [JBD-226] No Torture Remaining 4 Shinoda Yu
-* JBD-226 No Torture Remaining 4 Shinoda Yu
+The provider advertises its Plex API at `GET /`, with matching at `POST /match` and metadata at `GET /metadata/{ratingKey}`.
 
-For the uncensored videos, except for the video code, you have to include the studio name in its filename or its parent folder's name.
+## Development and tests
 
-* 1Pondo 052611_102 Nozomi Hazuki
-* Caribbean 111914-739 Facial For Mature 8 Part 1 Ryu Enami
-* Heyzo 0796 Hamar's World 20 -Secrets about Miyuki - Miyuki Ojima
+Install the test dependencies and run the automated provider tests:
 
-> Sometimes you may not get the correct match results for your video, you can try to fill the code of your video in the title field to correct the match results.
+```shell
+python -m pip install -r requirements_test.txt
+python -m pytest provider_tests -v
+```
 
-## Migrate from legacy version
-The v2 version is backward compatible with the [legacy version](https://github.com/Xavier-Lam/JAV.bundle/tree/legacy), you can simply switch to the new version in your library's configuration. 
+The optional live HTTP test fetches real source data and prints the request and response JSON. It reads proxy settings from `.env.test` and is skipped during the regular test run:
 
-After switching to the new version, it is recommended to configure the new options in the plugin settings first. After configuring the options, you can run `Refresh All Metadata` to get the new metadata for all your videos.
+```powershell
+$env:RUN_LIVE_HTTP_TESTS = "1"
+python -X utf8 -m pytest provider_tests/test_provider_live.py -v -s
+```
 
-If you care very much about the current metadata in your library, please [back up your database](https://support.plex.tv/articles/201539237-backing-up-plex-media-server-data/) before switching to the new version.
+## Data sources and acknowledgements
 
-The new version is completely rewritten, and the codebase does not share any history with the legacy version.
+Metadata is retrieved from [JAVLibrary](https://javlibrary.com), [DMM](https://www.dmm.co.jp), MGStage, and studio sites. Actress images may use data from the [GFriends project](https://github.com/xinxin8816/gfriends).
 
-### New features
-The major new features of v2 version are:
+The original project was influenced by [JAVLibrary.bundle](https://github.com/w-k-io/JAVLibrary.bundle). Thanks to [w-k-io](https://github.com/w-k-io) and the [GFriends contributors](https://github.com/xinxin8816/gfriends).
 
-* Add new sources include `DMM` and `MGStage`
-* Scrape trailers from `DMM` and some studios' official sites
-* Actresses name correction via `seesaawiki`
-* Scrape series data from sources and optionally organize series into collections
-* Improve similarity recommendation by telling keywords to plex media server (how plex media server handles these keywords is unknown, the experience may worse for some users)
-
-There are also some minor improvements not mentioned here.
-
-### Differences between legacy version and v2
-* `FC2` and `AVE` agents are not available for now, I am actively working on it.
-* `JAVDB` agent is dropped because it only provides English and Traditional Chinese metadata, which is not consistent with other agents that provide Japanese metadata. If the project further supports multiple languages, I may add it back.
-
-## Agents
-The plugin consists of multiple sub-agents:
-
-| Agent | Enabled | Priority | Description |
-| --- | --- | --- | --- |
-| JAVLibrary | Yes | 900 | A portal site for censored Japanese adult videos, the primary contributor |
-| DMM | Yes | 800 | A portal site for censored Japanese adult videos, contribute some additional metadata and trailers, if *JAVLibrary* is not available, it can work as a primary agent for censored videos |
-| MGStage | Yes | 500 | Official site of *Prestige* studio, some videos from *Prestige* are not available in *JAVLibrary* and *DMM*, it can complement the above two agents |
-| Caribbean, Caribpr, 1Pondo, Heyzo, Tokyo-Hot | Yes | 500 | Official sites of uncensored videos |
-| Seesaawiki | Yes | -100 | A wiki site for Japanese adult video actresses, it can correct the actresses' names |
-| Warashi | Yes | -200 | Provide actresses' avatars |
-| GFriends | Yes | -300 | A fall back agent for actresses' avatars |
-
-You are able to disable some of the agents in the plugin settings, `DMM` and `MGStage` agents are not available in some regions.
-
-### JAVLibrary
-To use [JAVLibrary](https://javlibrary.com) agent, you have to bypass the *cloudflare* challenge. There are two ways to bypass the challenge, one is using [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr), if you are able to set up a *FlareSolverr* instance, it would be much more convenient. The other is [manually filling](https://github.com/Xavier-Lam/JAV.bundle/blob/legacy/README.md#legacy) the `User-Agent` header and `cf_clearance` cookie value everytime in the agent's configuration.
-
-#### FlareSolverr
-If you've set up a [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) instance, you can fill its URL in the agent's configuration to make the agent bypass the *cloudflare* challenge via *FlareSolverr*. It is the most convenient way to bypass the challenge. If a *FlareSolverr* URL is not provided, the agent will try to access *JAVLibrary* using the legacy way.
-
-It uses [FlareSolverrSession](https://github.com/Xavier-Lam/FlareSolverrSession) to manage the session with *FlareSolverr*.
-
-## Design
-There is only a main agent `JAVAgent` to dispatch the search and metadata updating to multiple sub-agents. The sub-agents are executed in a priority order, the higher prioritized agent will contribute metadata first. Generally, the lower prioritized agent won't override an attribute set by a higher prioritized agent, but if the agent has more confidence on that attribute, it may "opinionatedly" override it. For example, official sites of studios usually have more confidence on the release date and a higher quality of poster, it will override these attributes even if their priority is lower.
-
-## Troubleshooting
-* **Nothing works, the agent doesn't match any videos**
-
-    Please make sure you can access those websites on your plex server, if not, consider setting up a proxy for the plugin in the plugin settings
-
-* **The `JAV (V2)` agent doesn't show up in the agent list**
-
-    Since *PMS* 1.43.0, legacy agents won't show up by default when creating a new library. Enable `Show Legacy Agent during library set up` under `Server Settings > Library` to show legacy agents. You can look up the [instructions](https://support.plex.tv/articles/200241558-agents/) for more details.
-
-* **Trailers won't play in Plex**
-
-    Some trailers are only available in some regions, the proxy setting in the plugin won't help in loading trailers because the request is made by Plex Media Server instead of the plugin. You can consider setting up a [sidecar proxy](https://github.com/Xavier-Lam/proxy-sidecar) if you are running your Plex Media Server in a docker container.
-
-## Contribute to this project
-Any contribution is welcome, if you have any issue with a specific video, you can create an issue to report the problem. When submitting an issue, please provide your log file which located in your *[Plex Media Server data directory](https://support.plex.tv/articles/202915258-where-is-the-plex-media-server-data-directory-located/)/Logs/PMS Plugin Logs/com.plexapp.agents.jav.log*. I won't spend much time on the project, don't expect all issues will be resolved.
-
-As the development document of plex plugin has been removed, you can check out [the documentation](https://plex-plugin-docs.readthedocs.io/en/latest/) to learn how to develop a plex plugin. Please pass the unittests before submitting a PR, and write tests for your code.
-
-## Credits
-* This project is influenced by [JAVLibrary.bundle](https://github.com/w-k-io/JAVLibrary.bundle), thanks to [w-k.io](https://github.com/w-k-io).
-* The actresses' avatars are provided by [gfriends](https://github.com/xinxin8816/gfriends) project.
-
-## Donate
-* I am looking for a [m-team](https://kp.m-team.cc) invitation, I'll be very appreciated if someone gives me one.
+See [LICENSE](./LICENSE) for license information.
