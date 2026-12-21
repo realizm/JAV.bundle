@@ -14,9 +14,9 @@ if CODE_PATH not in sys.path:
 if SHARED_PATH not in sys.path:
     sys.path.append(SHARED_PATH)
 
-import agents as scraping_agents
-from agents.base import BaseAgent, MetadataAgent, PartialMetadataAgent, SearchAgent
-from agents.types import Metadata
+import agents as scraping_agents  # noqa: E402
+from agents.base import BaseAgent, MetadataAgent, PartialMetadataAgent, SearchAgent  # noqa: E402
+from agents.types import Metadata  # noqa: E402
 
 
 def parse_metadata_id(metadata_id):
