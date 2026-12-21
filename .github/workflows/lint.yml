@@ -17,24 +17,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python 2.7
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y python2 python2-dev
-          curl https://bootstrap.pypa.io/pip/2.7/get-pip.py -o get-pip.py
-          python2 get-pip.py
-          echo "$(python2 -m site --user-base)/bin" >> $GITHUB_PATH
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Install autopep8
         run: |
-          python2 -m pip install --upgrade pip
-          python2 -m pip install autopep8==1.6.0 pycodestyle==2.8.0
+          python -m pip install --upgrade pip
+          python -m pip install autopep8==2.3.1 pycodestyle==2.12.1
 
       - name: Check formatting
         run: |
-          python2 -m autopep8 --diff --recursive --aggressive --ignore E501 Contents/Code/ > autopep8.diff
+          python -m autopep8 --diff --recursive --aggressive --ignore E501 Contents/Code/ jav_provider/ > autopep8.diff
           if [ -s autopep8.diff ]; then
-            echo "::error::Code is not formatted. Run python2 -m autopep8 --in-place --recursive --aggressive --ignore E501 Contents/Code/ to fix."
+            echo "::error::Code is not formatted. Run python -m autopep8 --in-place --recursive --aggressive --ignore E501 Contents/Code/ jav_provider/ to fix."
             cat autopep8.diff
             exit 1
           fi

@@ -201,7 +201,7 @@ class DMM(SearchAgent, MetadataAgent):
         links = self.find_table_links(soup, u"出演者")
         if links:
             metadata.actresses = [
-                Person(re.sub(ur"\uff08[^\uff09]*\uff09", u"", a.get_text(strip=True)).strip())
+                Person(re.sub(r"\uff08[^\uff09]*\uff09", u"", a.get_text(strip=True)).strip())
                 for a in links if a.get_text(strip=True)
             ]
 

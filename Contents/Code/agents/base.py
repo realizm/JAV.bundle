@@ -2,8 +2,11 @@
 
 import logging
 
-import flaresolverr_session
 import requests
+try:
+    import flaresolverr_session
+except ImportError:
+    flaresolverr_session = None
 
 
 class AccessRestrictedError(Exception):
@@ -129,6 +132,8 @@ class BaseAgent(object):
         if not url:
             flaresolverr_session_cache.flaresolverr_session = None
             flaresolverr_session_cache.flaresolverr_url = ""
+            return None
+        if flaresolverr_session is None:
             return None
         if flaresolverr_session_cache.flaresolverr_url != url:
             flaresolverr_session_cache.flaresolverr_session = flaresolverr_session.Session(
