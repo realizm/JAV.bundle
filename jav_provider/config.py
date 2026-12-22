@@ -3,12 +3,10 @@ from copy import deepcopy
 
 
 DEFAULT_CONFIG = {
-    "series_as_collection": True,
     "proxy": "",
     "flaresolverr_url": "",
     "user_agent": "",
     "javlibrary_enabled": True,
-    "javlibrary_cf_clearance": "",
     "dmm_enabled": True,
     "mgstage_enabled": True,
     "seesaawiki_enabled": True,
@@ -20,12 +18,10 @@ DEFAULT_CONFIG = {
 class ConfigManager:
     """Read provider settings from the process environment."""
 
-    ENV_PREFIX = "JAV_"
-
     def load(self):
         config = deepcopy(DEFAULT_CONFIG)
         for key, default in DEFAULT_CONFIG.items():
-            value = os.getenv(self.ENV_PREFIX + key.upper())
+            value = os.getenv(key.upper())
             if value is None:
                 continue
             if isinstance(default, bool):

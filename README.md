@@ -50,46 +50,67 @@ curl http://localhost:8000/
 
 The root URL should return a Plex `MediaProvider` descriptor named **JAV Metadata Provider**.
 
+### Integrated and source-specific providers
+
+The root provider (`http://<host>:8000/`) remains the integrated provider. It searches all enabled sources, combines the results, and uses the existing priority and metadata-contribution rules.
+
+The same server also exposes independent providers at these paths:
+
+| Path | Provider |
+| --- | --- |
+| `/javlibrary` | JAVLibrary |
+| `/dmm` | DMM |
+| `/mgstage` | MGStage |
+| `/caribbean` | Caribbean |
+| `/caribbean-premium` | Caribbean Premium |
+| `/heyzo` | Heyzo |
+| `/1pondo` | 1Pondo |
+| `/tokyohot` | TokyoHot |
+
+Add a path as the provider base URL in Plex, for example `http://<docker-host-ip>:8000/dmm`. Each path advertises its own provider identifier and only searches that source. Source-specific routes ignore the `*_ENABLED` environment variables; those switches affect only the integrated root provider. Actress enrichment agents (SeeSaaWiki, WarashiPornstars, and GFriends) are used by the integrated provider and are not separate searchable providers.
+
 ### Connect Plex to the provider
 
-Add a custom metadata provider in Plex and enter its base URL:
+Add the integrated or source-specific custom metadata provider in Plex and enter its base URL:
 
-- If Plex and the provider share a Docker network, use `http://jav-provider:8000`.
-- Otherwise, use `http://<docker-host-ip>:8000`. A Plex container should not use `localhost` to reach a provider running in another container.
+- Integrated provider: `http://jav-provider:8000` on a shared Docker network, or `http://<docker-host-ip>:8000` otherwise.
+- Source-specific provider: append its path, e.g. `http://jav-provider:8000/dmm` or `http://<docker-host-ip>:8000/dmm`.
+
+A Plex container should not use `localhost` to reach a provider running in another container.
 
 Select **JAV Metadata Provider** for a Movie library. See Plex's [Metadata Providers documentation](https://developer.plex.tv/pms/index.html#section/API-Info/Metadata-Providers) for provider setup and API requirements.
 
 ## Configuration
 
-Docker Compose reads an optional `.env` file from the repository directory. Set only the values you need; the defaults are shown below.
+Docker Compose reads an optional `.env` file from the repository directory. `PROXY`, `FLARESOLVERR_URL`, and `USER_AGENT` are shared by the integrated provider and all source-specific providers. FlareSolverr is used by JAVLibrary when configured.
 
 ```dotenv
-JAV_SERIES_AS_COLLECTION=true
-JAV_PROXY=
-JAV_FLARESOLVERR_URL=
-JAV_USER_AGENT=
-JAV_JAVLIBRARY_ENABLED=true
-JAV_JAVLIBRARY_CF_CLEARANCE=
-JAV_DMM_ENABLED=true
-JAV_MGSTAGE_ENABLED=true
-JAV_SEESAAWIKI_ENABLED=true
-JAV_GFRIENDS_ENABLED=true
-JAV_WARASHIPORNSTARS_ENABLED=true
+# Global: optional proxy used by every provider; e.g. http://proxy.example:8080
+PROXY=
+# Global: FlareSolverr URL reachable from this container; e.g. http://flaresolverr:8191/v1
+FLARESOLVERR_URL=
+# Global: custom request User-Agent; e.g. JAVMetadataProvider/1.0
+USER_AGENT=
+# The *_ENABLED switches below affect only the integrated provider at /
+JAVLIBRARY_ENABLED=true
+DMM_ENABLED=true
+MGSTAGE_ENABLED=true
+SEESAAWIKI_ENABLED=true
+GFRIENDS_ENABLED=true
+WARASHIPORNSTARS_ENABLED=true
 ```
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `JAV_SERIES_AS_COLLECTION` | `true` | Create collections from series |
-| `JAV_PROXY` | empty | HTTP proxy URL |
-| `JAV_FLARESOLVERR_URL` | empty | FlareSolverr API URL |
-| `JAV_USER_AGENT` | empty | Custom HTTP User-Agent |
-| `JAV_JAVLIBRARY_ENABLED` | `true` | Enable JAVLibrary |
-| `JAV_JAVLIBRARY_CF_CLEARANCE` | empty | JAVLibrary Cloudflare clearance cookie |
-| `JAV_DMM_ENABLED` | `true` | Enable DMM |
-| `JAV_MGSTAGE_ENABLED` | `true` | Enable MGStage |
-| `JAV_SEESAAWIKI_ENABLED` | `true` | Enable SeeSaaWiki |
-| `JAV_GFRIENDS_ENABLED` | `true` | Enable GFriends |
-| `JAV_WARASHIPORNSTARS_ENABLED` | `true` | Enable WarashiPornstars |
+| `PROXY` | empty | HTTP proxy URL |
+| `FLARESOLVERR_URL` | empty | FlareSolverr API URL |
+| `USER_AGENT` | empty | Custom HTTP User-Agent |
+| `JAVLIBRARY_ENABLED` | `true` | Integrated provider only: include JAVLibrary |
+| `DMM_ENABLED` | `true` | Integrated provider only: include DMM |
+| `MGSTAGE_ENABLED` | `true` | Integrated provider only: include MGStage |
+| `SEESAAWIKI_ENABLED` | `true` | Integrated provider only: enable SeeSaaWiki enrichment |
+| `GFRIENDS_ENABLED` | `true` | Integrated provider only: enable GFriends enrichment |
+| `WARASHIPORNSTARS_ENABLED` | `true` | Integrated provider only: enable Warashi image enrichment |
 
 After changing environment variables, recreate the container:
 
@@ -98,6 +119,8 @@ docker compose up -d --force-recreate jav-provider
 ```
 
 Do not commit `.env` files; they may contain proxy credentials or cookies. They are excluded from Git and Docker build contexts.
+
+`JAV_SERIES_AS_COLLECTION` and `JAV_JAVLIBRARY_CF_CLEARANCE` are legacy Plex-agent settings and are not used by this standalone provider.
 
 ## Matching videos
 
