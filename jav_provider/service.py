@@ -61,8 +61,9 @@ def decode_rating_key(rating_key):
 
 
 class ProviderService:
-    def __init__(self, config=None):
+    def __init__(self, config=None, individual_agent=None):
         self.config = config if config is not None else ConfigManager()
+        self.individual_agent = individual_agent
         self._cached_agents = None
 
     @property
@@ -81,11 +82,16 @@ class ProviderService:
                 continue
             if not issubclass(cls, BaseAgent) or cls is BaseAgent:
                 continue
+            if (self.individual_agent is not None and
+                    getattr(cls, "name", None) != self.individual_agent):
+                continue
             try:
                 agent = cls(prefs)
             except Exception:
                 continue
-            if getattr(agent, "name", None) and agent.enabled:
+            if not getattr(agent, "name", None):
+                continue
+            if self.individual_agent is not None or agent.enabled:
                 available.append(agent)
         self._cached_agents = sorted(
             available, key=lambda agent: getattr(agent, "weight", 0),
